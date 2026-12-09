@@ -32,9 +32,65 @@
     return `<div class="file-row" data-id="${row.id}"><span class="file-thumb" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="m7 16 3.5-4 2.3 2.2 1.7-1.8 2.5 3.6M8 7.5h4"/></svg></span><div class="file-meta"><div class="file-name" title="${esc(row.file.name)}">${esc(row.file.name)}</div><div class="file-status ${row.error ? 'error' : ''}">${esc(row.status)}</div></div>${action}</div>`;
   }
 
+  let zipButton;
+  function ensureZipButton() {
+    if (zipButton) return zipButton;
+    zipButton = document.createElement('button');
+    zipButton.type = 'button';
+    zipButton.className = 'primary-button zip-button';
+    zipButton.textContent = 'Download all (ZIP)';
+    zipButton.hidden = true;
+    list.after(zipButton);
+    zipButton.addEventListener('click', downloadZip);
+    return zipButton;
+  }
+
+  let zipPromise;
+  function loadZip() {
+    if (window.JSZip) return Promise.resolve(window.JSZip);
+    if (!zipPromise) {
+      zipPromise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+        script.onload = () => window.JSZip ? resolve(window.JSZip) : reject(new Error('ZIP unavailable'));
+        script.onerror = () => reject(new Error('ZIP library could not load'));
+        document.head.appendChild(script);
+      });
+    }
+    return zipPromise;
+  }
+
+  async function downloadZip() {
+    const done = rows.filter((row) => row.blob);
+    if (!done.length) return;
+    zipButton.disabled = true; zipButton.textContent = 'Building ZIP…';
+    try {
+      const JSZip = await loadZip();
+      const zip = new JSZip();
+      const used = {};
+      done.forEach((row) => {
+        let name = row.output; let i = 1;
+        while (used[name]) name = row.output.replace(/\.jpg$/i, '') + '-' + (i++) + '.jpg';
+        used[name] = true;
+        zip.file(name, row.blob);
+      });
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'heicglide-jpg.zip';
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+      if (window.trackHeicGlideEvent) window.trackHeicGlideEvent('zip_download', { files: done.length });
+    } catch (error) {
+      console.error(error);
+    }
+    zipButton.disabled = false; zipButton.textContent = 'Download all (ZIP)';
+  }
+
   function render() {
     list.innerHTML = rows.map(rowMarkup).join('');
     clear.hidden = rows.length === 0;
+    ensureZipButton().hidden = rows.filter((row) => row.blob).length < 2;
     dropzone.style.display = rows.length ? 'none' : 'flex';
   }
 
@@ -45,6 +101,7 @@
       row.status = 'Converting locally…'; render();
       const result = await heic2any({ blob: row.file, toType: 'image/jpeg', quality: 0.92 });
       const blob = Array.isArray(result) ? result[0] : result;
+      row.blob = blob;
       row.url = URL.createObjectURL(blob);
       row.output = outputName(row.file.name);
       row.status = 'JPG ready to download';
