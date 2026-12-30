@@ -39,7 +39,7 @@
     $('in').hidden = inn; $('out').hidden = !inn; $('plans').hidden = !inn; $('who').textContent = inn ? me.email : '';
     const l = inn && me.licence; $('active').hidden = !l || !(l.active || l.revoked || l.trial_expires_at);
     if (l) $('active').textContent = l.revoked ? T('මේ ගිණුමේ licence එක අත්හිටුවා ඇත. WhatsApp එකෙන් කතා කරන්න.', 'This account is suspended. Please message us.')
-      : l.active ? T(`දැන් active plan: ${PLAN(l.plan)} · ${day(l.expires_at)} දක්වා · computer ${l.max_devices}. නැවත ගත්තොත් ඉතුරු දිනවලට එකතු වේ.`, `Active plan: ${PLAN(l.plan)} · until ${day(l.expires_at)} · ${l.max_devices} computer. Buying again adds to the remaining time.`)
+      : l.active ? T(`Premium active: ${day(l.expires_at)} දක්වා · computer ${l.max_devices}. (අන්තිමට ගත්තේ: ${PLAN(l.plan)}) නැවත ගත්තොත් ඉතුරු දිනවලට එකතු වේ.`, `Premium active until ${day(l.expires_at)} · ${l.max_devices} computer. (Last purchase: ${PLAN(l.plan)}) Buying again adds to the remaining time.`)
       : l.trial_expires_at ? T(`Trial: ${day(l.trial_expires_at)} දක්වා. Active Premium plan එකක් නැහැ.`, `Trial until ${day(l.trial_expires_at)}. No active Premium plan.`) : '';
     $('plans').textContent = '';
     if (inn) for (const p of me.plans) {
